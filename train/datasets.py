@@ -183,7 +183,7 @@ for subject, group in test_evaluation.groupby('Subject'):
     # Ensuring the subjects have a Macro F1 score of at least 1. 
     f1 = f1_score(group['Activity'], group['pred'], average='macro', zero_division=0)
     per_subject_rows.append((subject, len(group), accuracy, f1))
-    print(f"{subject:>8} {len(group):>10} {accuracy:>10.4f}, {f1:>10.4f}")
+    print(f"{subject:>8} {len(group):>10} {accuracy:>10.4f} {f1:>10.4f}")
 
 # Showing each subject data with given constraints
 per_subject_difference = pd.DataFrame(per_subject_rows, columns=['Subject', 'n_samples', 'accuracy','macro_F1'])
