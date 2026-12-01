@@ -77,9 +77,6 @@ for name in feature_names:
 activity_labels = pd.read_csv(mainFolder / "activity_labels.txt", sep=r"\s+", header=None) 
 label_to_activity = dict(zip(activity_labels.iloc[:, 0], activity_labels.iloc[:, 1]))
 
-# Start train time
-start_training_time = time.perf_counter()
-
 # Load, Train, and Test Data
 print("Loading training data...")
 train_dataframe = load_data(currentFolder, unique_names, label_to_activity)
@@ -103,12 +100,6 @@ print(f"Test set shape: {X_test.shape}")
 print("\nSubjects in Training Set:", sorted(train_dataframe['Subject'].unique()))
 print("Subjects in Test Set:", sorted(test_dataframe['Subject'].unique()))
 
-# Get final training time 
-final_training_time = time.perf_counter() - start_training_time
-print(f"Training time: {final_training_time:.4f} seconds")
-
-# Start prediction time
-start_predict_time = time.perf_counter()
 # Preprocessing Training and Test Data sets
 scaler = StandardScaler() # function used for standardization
 
@@ -116,13 +107,25 @@ scaler = StandardScaler() # function used for standardization
 X_train_scaled = scaler.fit_transform(X_train)
 X_test_scaled = scaler.transform(X_test)
 
+# Baseline Fit Time Recording
+baselinefit_start_time = time.perf_counter()
+
 # Defining method with selected hyperparameters
 baseline_randomForest = RandomForestClassifier(n_estimators=100, random_state=42, n_jobs=-1)
 baseline_randomForest.fit(X_train_scaled, y_train)
 
+# Baseline Fit Finalize Time Recording
+baselinefit_final_time = time.perf_counter() - baselinefit_start_time
+
+# Baseline Predict Time Recording
+baselinepredict_start_time = time.perf_counter() 
+
 # Baseline Random Forest Prediction
 baseline_prediction_train = baseline_randomForest.predict(X_train_scaled)
 baseline_prediction_test = baseline_randomForest.predict(X_test_scaled)
+
+# Baseline Predict Finalize Time Recording
+baselinepredict_final_time = time.perf_counter() - baselinepredict_start_time
 
 # Displaying Accuracy and F1 scores on both raw training and test sets
 print(f"Baseline Random Forests training set (all {X_train_scaled.shape[1]} features): {accuracy_score(y_train, baseline_prediction_train):.4f}")
@@ -135,14 +138,28 @@ top_Features = SelectFromModel(baseline_randomForest, threshold='median', prefit
 X_train_selected = top_Features.transform(X_train_scaled)
 X_test_selected = top_Features.transform(X_test_scaled)
 
+# Selected Fit Time Recording
+rfSelectedFit_start_time = time.perf_counter() 
+
 # Defining prediction method with selected hyperparameters
 randomForest_selected = RandomForestClassifier(n_estimators=100, random_state=42, n_jobs=-1)
 randomForest_selected.fit(X_train_selected, y_train)
 
+# Selected Fit Finalize Time Recording
+rfSelectedFit_final_time = time.perf_counter() - rfSelectedFit_start_time
+
+# Selected Predict Time Recording
+rfSelectedPredict_start_time = time.perf_counter() 
+
 # Evaluate and Predict on Unseen (test) Subjects
 Y_Prediction = randomForest_selected.predict(X_test_selected)
 
-# Displaying Accuracy and F1 Scores 
+# Selected Predict Finalize Time Recording
+rfSelectedPredict_final_time = time.perf_counter() - rfSelectedPredict_start_time
+
+# Displaying Accuracy and F1 Scores and times
+print(f"Baseline RF — fit {baselinefit_final_time:.3f}s | predict {baselinepredict_final_time:.3f}s")
+print(f"Selected RF — fit {rfSelectedFit_final_time:.3f}s | predict {rfSelectedPredict_final_time:.3f}s")
 print(f"Selected Random Forests - Accuracy {accuracy_score(y_test, Y_Prediction):.4f} |"
       f"macro-F1 {f1_score(y_test, Y_Prediction, average='macro'):.4f}")
 
@@ -192,10 +209,6 @@ print(f"Train acc (selected):  {accuracy_score(y_train, randomForest_selected.pr
 print(f"Features retained: {X_train_selected.shape[1]} / {X_train_scaled.shape[1]}")
 print("Classification Report:")
 print(classification_report(y_test, Y_Prediction))
-
-# Get final prediction time 
-final_predict_time = time.perf_counter() - start_predict_time
-print(f"Predicton time: {final_predict_time:.4f} seconds")
 
 # Adding multiple threshold percentages to see which is the most optimal choice
 thresholds = ['median', 0.001, 0.002, 0.005]
