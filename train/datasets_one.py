@@ -12,6 +12,23 @@ from sklearn.decomposition import PCA
 from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import accuracy_score, classification_report, ConfusionMatrixDisplay, f1_score
 
+def load_data(dataFolder, feature_names, label_map):
+        # Load x data
+        XData = pd.read_csv(dataFolder/ f"X_{dataFolder.name}.txt", sep=r"\s+", header=None)
+        XData.columns = feature_names
+
+        #Load y data
+        YRaw = pd.read_csv(dataFolder/ f"y_{dataFolder.name}.txt", sep=r"\s+", header=None).values.ravel()
+        subject = pd.read_csv(dataFolder/ f"subject_{dataFolder.name}.txt", sep=r"\s+", header=None).values.ravel()
+
+        # Map Labels
+        yLabels = pd.Series(YRaw).map(label_map)
+
+        meta = pd.DataFrame({"Subject": subject, "Activity": yLabels})
+        result = pd.concat([XData.reset_index(drop=True), meta], axis=1)
+
+        return result
+        
 if __name__ == '__main__':
     # Path Setup
 
@@ -47,22 +64,7 @@ if __name__ == '__main__':
     def euclidean_distance(pointOne, pointTwo):
         return np.sqrt(np.sum((np.array(pointOne) - np.array(pointTwo))**2))
 
-    def load_data(dataFolder, feature_names, label_map):
-        # Load x data
-        XData = pd.read_csv(dataFolder/ f"X_{dataFolder.name}.txt", sep=r"\s+", header=None)
-        XData.columns = feature_names
-
-        #Load y data
-        YRaw = pd.read_csv(dataFolder/ f"y_{dataFolder.name}.txt", sep=r"\s+", header=None).values.ravel()
-        subject = pd.read_csv(dataFolder/ f"subject_{dataFolder.name}.txt", sep=r"\s+", header=None).values.ravel()
-
-        # Map Labels
-        yLabels = pd.Series(YRaw).map(label_map)
-
-        meta = pd.DataFrame({"Subject": subject, "Activity": yLabels})
-        result = pd.concat([XData.reset_index(drop=True), meta], axis=1)
-
-        return result
+    
 
     # Get Feature Names
     features = pd.read_csv(mainFolder / "features.txt", sep=r"\s+", header=None)
