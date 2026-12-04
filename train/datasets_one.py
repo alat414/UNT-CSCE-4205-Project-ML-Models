@@ -1,4 +1,8 @@
 import pandas as pd
+import time
+import platform
+import psutil
+import winreg
 import numpy as np
 import matplotlib.pyplot as plt
 from pathlib import Path
@@ -6,197 +10,216 @@ from matplotlib.colors import ListedColormap
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.decomposition import PCA
 from sklearn.preprocessing import StandardScaler
-from sklearn.metrics import accuracy_score, classification_report, ConfusionMatrixDisplay
+from sklearn.metrics import accuracy_score, classification_report, ConfusionMatrixDisplay, f1_score
 
-###########################################################################################
-# Path Setup
-###########################################################################################
-currentFolder = Path(__file__).parent #train folder
-mainFolder = currentFolder.parent #Root folder (UCI Dataset)
-testFolder = mainFolder / "test" #test folder
+if __name__ == '__main__':
+    # Path Setup
 
+    currentFolder = Path(__file__).parent #train folder
+    mainFolder = currentFolder.parent #Root folder (UCI Dataset)
+    testFolder = mainFolder / "test" #test folder
 
-###########################################################################################
-# Function Definitions
-###########################################################################################
-def euclidean_distance(pointOne, pointTwo):
-    return np.sqrt(np.sum((np.array(pointOne) - np.array(pointTwo))**2))
+    # Hardware Specifications
+    def get_hardware_info():
+        info = {
+            "os": f"{platform.system()}{platform.release()}",
+            "processor": platform.processor(),
+            "cpu_cores_physical": psutil.cpu_count(logical=False),
+            "cpu_cores_logical": psutil.cpu_count(logical=True),
+            "ram_total_gb": round(psutil.virtual_memory().total / (1024**3), 2),
+            "gpu": "None"
+        }
+        return info
 
-def load_data(dataFolder, feature_names, label_map):
-    # Load x data
-    XData = pd.read_csv(dataFolder/ f"X_{dataFolder.name}.txt", sep=r"\s+", header=None)
-    XData.columns = feature_names
+    # Gather hardware specifications prior to training
+    key = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
+                        r"HARDWARE\DESCRIPTION\System\CentralProcessor\0")
+    cpu_name, _ = winreg.QueryValueEx(key, "ProcessorNameString")
+    print(f"{cpu_name}")
+    hardware = get_hardware_info()
+    print(f"Hardware Specifications")
+    print("*" * 20)
+    for item, item1 in hardware.items():
+        print(f"{item:>20}: {item1}")
+    print("*" * 20)
 
-    #Load y data
-    YRaw = pd.read_csv(dataFolder/ f"y_{dataFolder.name}.txt", sep=r"\s+", header=None).values.ravel()
-    subject = pd.read_csv(dataFolder/ f"subject_{dataFolder.name}.txt", sep=r"\s+", header=None).values.ravel()
+    # Function Definitions
+    def euclidean_distance(pointOne, pointTwo):
+        return np.sqrt(np.sum((np.array(pointOne) - np.array(pointTwo))**2))
 
-    # Map Labels
-    yLabels = pd.Series(YRaw).map(label_map)
+    def load_data(dataFolder, feature_names, label_map):
+        # Load x data
+        XData = pd.read_csv(dataFolder/ f"X_{dataFolder.name}.txt", sep=r"\s+", header=None)
+        XData.columns = feature_names
 
-    meta = pd.DataFrame({"Subject": subject, "Activity": yLabels})
-    result = pd.concat([XData.reset_index(drop=True), meta], axis=1)
+        #Load y data
+        YRaw = pd.read_csv(dataFolder/ f"y_{dataFolder.name}.txt", sep=r"\s+", header=None).values.ravel()
+        subject = pd.read_csv(dataFolder/ f"subject_{dataFolder.name}.txt", sep=r"\s+", header=None).values.ravel()
 
-    # Displaying used data frames
-    print("meta columns:", meta.columns.tolist())
-    print("meta shape:", meta.shape)
-    print("result tail:", result.columns[-5:].tolist())
-    print("result shape:", result.shape)
+        # Map Labels
+        yLabels = pd.Series(YRaw).map(label_map)
 
-    return result
+        meta = pd.DataFrame({"Subject": subject, "Activity": yLabels})
+        result = pd.concat([XData.reset_index(drop=True), meta], axis=1)
 
-###########################################################################################
-# Get Feature Names
-###########################################################################################
+        return result
 
-features = pd.read_csv(mainFolder / "features.txt", sep=r"\s+", header=None)
-feature_names = features[1].values.tolist()
+    # Get Feature Names
+    features = pd.read_csv(mainFolder / "features.txt", sep=r"\s+", header=None)
+    feature_names = features[1].values.tolist()
 
-seen = {}
-unique_names = []
+    seen = {}
+    unique_names = []
 
-for name in feature_names:
-    if name in seen:
-        seen[name] += 1
-        unique_names.append(f"{name}_{seen[name]}")
-    else:
-        seen[name] = 0
-        unique_names.append(name)
+    for name in feature_names:
+        if name in seen:
+            seen[name] += 1
+            unique_names.append(f"{name}_{seen[name]}")
+        else:
+            seen[name] = 0
+            unique_names.append(name)
 
-###########################################################################################
-# Get Label Mapping
-###########################################################################################
-activity_labels = pd.read_csv(mainFolder / "activity_labels.txt", sep=r"\s+", header=None) 
+    # Get Label Mapping
+    activity_labels = pd.read_csv(mainFolder / "activity_labels.txt", sep=r"\s+", header=None) 
 
-label_to_activity = dict(zip(activity_labels.iloc[:, 0], activity_labels.iloc[:, 1]))
+    label_to_activity = dict(zip(activity_labels.iloc[:, 0], activity_labels.iloc[:, 1]))
 
-###########################################################################################
-# Load Training and Test Data
-###########################################################################################
-print("Loading training data...")
-train_dataframe = load_data(currentFolder, unique_names, label_to_activity)
+    # Load Training and Test Data
+    print("Loading training data...")
+    train_dataframe = load_data(currentFolder, unique_names, label_to_activity)
+    print("Loading test data...")
+    test_dataframe = load_data(testFolder, unique_names, label_to_activity)
 
-print("Loading test data...")
-test_dataframe = load_data(testFolder, unique_names, label_to_activity)
+    # Separate Features and Labels
+    X_train = train_dataframe.drop(columns=['Subject', 'Activity'])
+    y_train = train_dataframe['Activity']
 
-###########################################################################################
-# Separate Features and Labels
-###########################################################################################
-X_train = train_dataframe.drop(columns=['Subject', 'Activity'])
-y_train = train_dataframe['Activity']
+    # Display only engineered features
+    X_test = test_dataframe.drop(columns=['Subject', 'Activity'])
+    y_test = test_dataframe['Activity']
 
-###########################################################################################
-# Display only engineered features
-###########################################################################################
-X_test = test_dataframe.drop(columns=['Subject', 'Activity'])
-y_test = test_dataframe['Activity']
+    print(f"\nTraining Set Shape: {X_train.shape}")
+    print(f"Test set shape: {X_test.shape}")
 
-print(f"\nTraining Set Shape: {X_train.shape}")
-print(f"Test set shape: {X_test.shape}")
+    print("\nSubjects in Training Set:", sorted(train_dataframe['Subject'].unique()))
+    print("Subjects in Test Set:", sorted(test_dataframe['Subject'].unique()))
 
-print("\nSubjects in Training Set:", sorted(train_dataframe['Subject'].unique()))
-print("Subjects in Test Set:", sorted(test_dataframe['Subject'].unique()))
+    distribution_training = (train_dataframe['Activity'].value_counts().rename_axis('Activity').reset_index(name='n_samples'))
+    distribution_training['pct'] = (distribution_training['n_samples'] / len(train_dataframe) * 100).round(2)
 
-distribution_training = (train_dataframe['Activity'].value_counts().rename_axis('Activity').reset_index(name='n_samples'))
-distribution_training['pct'] = (distribution_training['n_samples'] / len(train_dataframe) * 100).round(2)
+    print("\nTraining Label Distribution: ")
+    print(distribution_training.to_string(index=False))
 
-print("\nTraining Label Distribution: ")
-print(distribution_training.to_string(index=False))
+    # Preprocessing Training Data sets
+    print("Scaling the data...")
+    scaler = StandardScaler()
+    XTrainScaled = scaler.fit_transform(X_train)
+    XTestScaled = scaler.transform(X_test)
 
-###########################################################################################
-# Preprocessing Training Data sets
-###########################################################################################
-print("Scaling the data...")
-scaler = StandardScaler()
-XTrainScaled = scaler.fit_transform(X_train)
-XTestScaled = scaler.transform(X_test)
+    distance = euclidean_distance(XTrainScaled[0], XTrainScaled[1])
+    assert distance > 0, "Euclidean distance is zero - checking scaling and loading"
+    print(f"Sanity Check : Euclidean distance between train[0] and train[1]: {distance:.4f}")
+    print(f"Sanity Check : Euclidean distance between train[0] and test[0]: " 
+        f"{euclidean_distance(XTrainScaled[0], XTestScaled[0]):.4f}")
 
-distance = euclidean_distance(XTrainScaled[0], XTrainScaled[1])
-assert distance > 0, "Euclidean distance is zero - checking scaling and loading"
-print(f"Sanity Check : Euclidean distance between train[0] and train[1]: {distance:.4f}")
-print(f"Sanity Check : Euclidean distance between train[0] and test[0]: " 
-      f"{euclidean_distance(XTrainScaled[0], XTestScaled[0]):.4f}")
+    start_train = time.perf_counter()
+    print("Training KNN k=7")
+    knn = KNeighborsClassifier(n_neighbors=7)
+    knn.fit(XTrainScaled, y_train)
+    train_time = time.perf_counter() - start_train
 
-print("Training KNN k=5")
-knn = KNeighborsClassifier(n_neighbors=5)
-knn.fit(XTrainScaled, y_train)
+    # Evaluate on seen subjects
+    print(f"KNN Train Accuracy: {accuracy_score(y_train, knn.predict(XTrainScaled)):.4f}")
 
-###########################################################################################
-# Evaluate on seen subjects
-###########################################################################################
-print(f"KNN Train Accuracy: {accuracy_score(y_train, knn.predict(XTrainScaled)):.4f}")
+    # Evaluate on unseen subjects
+    start_pred = time.perf_counter()
+    YPredicition = knn.predict(XTestScaled)
+    pred_time = time.perf_counter() - start_pred
 
-###########################################################################################
-# Evaluate on unseen subjects
-###########################################################################################
-YPredicition = knn.predict(XTestScaled)
-print(f"\nKNN Test Accuracy: {accuracy_score(y_test, YPredicition):.4f}\n")
-print(classification_report(y_test, YPredicition))
+    # Accuracy and F1 score definitions
+    accuracy = accuracy_score(y_test, YPredicition)
+    macro_f1 = f1_score(y_test, YPredicition, average='macro')
 
-###########################################################################################
-# Confusion Matrix for evaluation purposes
-###########################################################################################
-ConfusionMatrixDisplay.from_predictions(
-    y_test, YPredicition, xticks_rotation=45, cmap='Blues'
-)
+    # Display Results
+    print(f"Training time: {train_time:.4f}s | Prediction time: {pred_time:.4f}s")
+    print(f"KNN Test Accuracy: {accuracy:.4f} | Macro-F1: {macro_f1:.4f}\n")
+    print(classification_report(y_test, YPredicition))
 
-plt.title("KNN Confusion Matrix -- Test Set")
-plt.tight_layout()
+    
+    # Per-class F1 breakdown
+    per_class_f1_score = f1_score(y_test, YPredicition, average=None, labels=sorted(y_test.unique()))
+    print("Per-class F1:", {k: round(float(v), 3) for k, v in zip(sorted(y_test.unique()), per_class_f1_score)})
 
-###########################################################################################
-# Using PCA for graphic visualization
-###########################################################################################
-print("Creating 2D PCA projection for visualization...")
-pca = PCA(n_components=2)
-XTrain_PCA = pca.fit_transform(XTrainScaled)
+    # Per Subject Analysis
+    test_evaluation = test_dataframe[['Subject', 'Activity']].copy()
+    test_evaluation['pred'] = YPredicition
 
-xMin, xMax = XTrain_PCA[:, 0].min() - 1, XTrain_PCA[:, 0].max() + 1
-yMin, yMax = XTrain_PCA[:, 1].min() - 1, XTrain_PCA[:, 1].max() + 1
-xGrid, yGrid = np.meshgrid(np.arange(xMin, xMax, 0.1),
-                          np.arange(yMin, yMax, 0.1))
+    print("\n" + "="*60)
+    print("Per-Participant Test Performance (KNN, k=7)")
+    print("="*60)
+    print(f"{'Subject':>8} {'n_samples':>10} {'accuracy':>10} {'macro_F1':>10}")
 
-###########################################################################################
-# Training new KNN 
-###########################################################################################
-knn2D = KNeighborsClassifier(n_neighbors=5)
-knn2D.fit(XTrain_PCA, y_train) 
+    per_subject_rows = []
+    for subject, group in test_evaluation.groupby('Subject'):
+        a = (group['Activity'] == group['pred']).mean()
+        f = f1_score(group['Activity'], group['pred'], average='macro', zero_division=0)
+        per_subject_rows.append((subject, len(group), a, f))
+        print(f"{subject:>8} {len(group):>10} {a:>10.4f} {f:>10.4f}")
 
-###########################################################################################
-#Predict on the meshgrid
-###########################################################################################
-graph2D = knn2D.predict(np.c_[xGrid.ravel(), yGrid.ravel()])
+    df_subj = pd.DataFrame(per_subject_rows, columns=['Subject', 'n_samples', 'accuracy', 'macro_F1'])
+    print("-" * 60)
+    print(f" {'mean':>8} {'':>10} {df_subj['accuracy'].mean():>10.4f} {df_subj['macro_F1'].mean():>10.4f}")
+    print(f" {'std':>8} {'':>10} {df_subj['accuracy'].std():>10.4f} {df_subj['macro_F1'].std():>10.4f}")
+    print(f" {'min':>8} {'':>10} {df_subj['accuracy'].min():>10.4f} {df_subj['macro_F1'].min():>10.4f}")
+    print(f" {'max':>8} {'':>10} {df_subj['accuracy'].max():>10.4f} {df_subj['macro_F1'].max():>10.4f}")
 
-###########################################################################################
-# Convert strings to numbers for matplotlib
-###########################################################################################
-y_train_cat = y_train.astype('category')
+    # Confusion Matrix for evaluation purposes
+    ConfusionMatrixDisplay.from_predictions(
+        y_test, YPredicition, xticks_rotation=45, cmap='Blues'
+    )
 
-###########################################################################################
-# Coloring scheme
-###########################################################################################
-categories = list(y_train_cat.cat.categories) # Alphabetical order
+    plt.title("KNN Confusion Matrix -- Test Set")
+    plt.tight_layout()
 
-colors_list = ['#FF9999', '#66B2FF', '#99FF99', '#FFCC99', '#c2c2f0', '#ffb3e6']
-color_for = dict(zip(categories, colors_list)) # Name matches color
+    # Using PCA for graphic visualization
+    print("Creating 2D PCA projection for visualization...")
+    pca = PCA(n_components=2)
+    XTrain_PCA = pca.fit_transform(XTrainScaled)
 
-###########################################################################################
-# Codes used consistently for scatter and contour
-###########################################################################################
-y_train_codes = y_train_cat.cat.codes
+    xMin, xMax = XTrain_PCA[:, 0].min() - 1, XTrain_PCA[:, 0].max() + 1
+    yMin, yMax = XTrain_PCA[:, 1].min() - 1, XTrain_PCA[:, 1].max() + 1
+    xGrid, yGrid = np.meshgrid(np.arange(xMin, xMax, 0.1),
+                            np.arange(yMin, yMax, 0.1))
 
-graph2D_codes = pd.Categorical(graph2D.ravel(), categories=categories).codes.reshape(xGrid.shape)
-graph2D_codes = graph2D_codes.reshape(xGrid.shape)
+    # Training new KNN 
+    knn2D = KNeighborsClassifier(n_neighbors=7)
+    knn2D.fit(XTrain_PCA, y_train) 
 
-colors = ListedColormap([color_for[c] for c in categories]) # Same order as codes depict
+    #Predict on the meshgrid
+    graph2D = knn2D.predict(np.c_[xGrid.ravel(), yGrid.ravel()])
 
-###########################################################################################
-# Plotting
-###########################################################################################
-plt.figure(figsize=(10, 8))
-plt.contourf(xGrid, yGrid, graph2D_codes, levels=np.arange(-0.5, len(categories) + 0.5, 1), alpha=0.4, cmap=colors)
-scatter = plt.scatter(XTrain_PCA[:, 0], XTrain_PCA[:, 1],
-                      c=y_train_codes, cmap=colors, edgecolors='k', s=30)
+    # Convert strings to numbers for matplotlib
+    y_train_cat = y_train.astype('category')
 
-handles = [plt.Line2D([0], [0], marker='o', linestyle='', markersize=9, markerfacecolor=color_for[c], markeredgecolor='k', label=c) for c in categories]
-plt.legend(handles=handles, loc='best', title='Activity')
-plt.show()
+    # Coloring scheme
+    categories = list(y_train_cat.cat.categories) # Alphabetical order
+
+    colors_list = ['#FF9999', '#66B2FF', '#99FF99', '#FFCC99', '#c2c2f0', '#ffb3e6']
+    color_for = dict(zip(categories, colors_list)) # Name matches color
+
+    # Codes used consistently for scatter and contour
+    y_train_codes = y_train_cat.cat.codes
+
+    graph2D_codes = pd.Categorical(graph2D.ravel(), categories=categories).codes.reshape(xGrid.shape)
+
+    colors = ListedColormap([color_for[c] for c in categories]) # Same order as codes depict
+
+    # Plotting
+    plt.figure(figsize=(10, 8))
+    plt.contourf(xGrid, yGrid, graph2D_codes, levels=np.arange(-0.5, len(categories) + 0.5, 1), alpha=0.4, cmap=colors)
+    scatter = plt.scatter(XTrain_PCA[:, 0], XTrain_PCA[:, 1],
+                        c=y_train_codes, cmap=colors, edgecolors='k', s=30)
+
+    handles = [plt.Line2D([0], [0], marker='o', linestyle='', markersize=9, markerfacecolor=color_for[c], markeredgecolor='k', label=c) for c in categories]
+    plt.legend(handles=handles, loc='best', title='Activity')
+    plt.show()
