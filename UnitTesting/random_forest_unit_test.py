@@ -9,7 +9,7 @@ train_dir = current_dir.parent / "train"
 sys.path.append(str(train_dir))
 
 # Import the specific function we want to test from your main RF script
-from datasets import load_data
+from datasets_rf import load_data
 
 class TestRandomForestUnit(unittest.TestCase):
 

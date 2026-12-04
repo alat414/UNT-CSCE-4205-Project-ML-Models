@@ -10,7 +10,7 @@ train_dir = project_root / "train"
 sys.path.append(str(train_dir))
 
 # Import from your LogReg file
-from log_reg import load_data
+from datasets_log_reg import load_data
 
 class TestLogRegUnit(unittest.TestCase):
 
