@@ -16,19 +16,24 @@ class TestRandomForestUnit(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         """Setup runs ONCE before all tests to load data into memory."""
-        cls.currentFolder = Path(__file__).parent
-        cls.mainFolder = cls.currentFolder.parent
-        cls.testFolder = cls.mainFolder / "test"
         
-        # Create dummy feature names and label map for the test
-        # We don't need the real 561 feature names just to test the logic
+        # 1. Define paths based on the UnitTesting folder location
+        # Path(__file__).parent is the UnitTesting folder
+        # .parent again takes us to the root (UCI HAR Dataset)
+        project_root = Path(__file__).resolve().parent.parent 
+        
+        # 2. Create the exact paths to the data folders
+        cls.train_folder = project_root / "train"
+        cls.test_folder = project_root / "test"
+        
+        # 3. Define dummy feature names and label map for the test
         cls.feature_names = [f"feature_{i}" for i in range(561)]
         cls.label_map = {1: "WALKING", 2: "WALKING_UPSTAIRS", 3: "WALKING_DOWNSTAIRS", 
                          4: "SITTING", 5: "STANDING", 6: "LAYING"}
         
-        # Load the real data using your function
-        cls.train_df = load_data(cls.currentFolder, cls.feature_names, cls.label_map)
-        cls.test_df = load_data(cls.testFolder, cls.feature_names, cls.label_map)
+        # 4. Load the real data using your function
+        cls.train_df = load_data(cls.train_folder, cls.feature_names, cls.label_map)
+        cls.test_df = load_data(cls.test_folder, cls.feature_names, cls.label_map)
 
     def test_01_dataframe_dimensions(self):
         """Test that load_data returns the correct number of rows and columns."""
