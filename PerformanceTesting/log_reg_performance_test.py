@@ -12,7 +12,7 @@ project_root = current_dir.parent
 train_dir = project_root / "train"
 sys.path.append(str(train_dir))
 
-from log_reg import load_data
+from datasets_log_reg import load_data
 
 class TestLogRegPerformance(unittest.TestCase):
 

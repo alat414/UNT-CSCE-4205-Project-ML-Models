@@ -15,7 +15,7 @@ project_root = current_dir.parent
 train_dir = project_root / "train"
 sys.path.append(str(train_dir))
 
-from datasets import load_data
+from datasets_rf import load_data
 
 class TestRandomForestPerformance(unittest.TestCase):
 
