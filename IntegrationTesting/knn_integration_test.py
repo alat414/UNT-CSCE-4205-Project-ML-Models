@@ -9,7 +9,7 @@ project_root = current_dir.parent
 train_dir = project_root / "train"
 sys.path.append(str(train_dir))
 
-from datasets_one import load_data
+from datasets_knn import load_data
 from sklearn.preprocessing import StandardScaler
 
 class TestKNNIntegration(unittest.TestCase):
