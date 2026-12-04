@@ -2,6 +2,7 @@ import unittest
 import pandas as pd
 from pathlib import Path
 import sys
+import numpy as np
 import os
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.preprocessing import StandardScaler
