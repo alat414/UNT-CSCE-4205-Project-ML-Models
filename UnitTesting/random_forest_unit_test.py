@@ -4,11 +4,12 @@ from pathlib import Path
 import sys
 import os
 
-# Add the current directory to path so we can import from the RF script
-sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+current_dir = Path(__file__).parent
+train_dir = current_dir.parent / "train"
+sys.path.append(str(train_dir))
 
 # Import the specific function we want to test from your main RF script
-from datasets_rf import load_data
+from datasets import load_data
 
 class TestRandomForestUnit(unittest.TestCase):
 
